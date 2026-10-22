@@ -120,6 +120,7 @@ export class EngineClient {
   saveKey(key: string) {
     this.send(Req.SAVE_KEY, { key })
   }
+  runCommand(session: string, command: string) { this.send(Req.RUN_COMMAND, { session, command }) }
 
   /** Beta feedback → the engine relays it to the Google Form (POST
    *  /api/feedback). Plain HTTP rather than the socket: a one-shot
