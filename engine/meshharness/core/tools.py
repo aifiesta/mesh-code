@@ -1039,6 +1039,9 @@ def _kill_tree(proc) -> None:
         pass
 
 
+PIPE_GRACE_S = 1.0
+
+
 def _wait_or_cancel(proc, timeout: float, cancel) -> str:
     """communicate(timeout=…) that also returns the moment `cancel` is set.
 
@@ -1046,11 +1049,13 @@ def _wait_or_cancel(proc, timeout: float, cancel) -> str:
     """
     import threading as _th
     chunks: list = []
+    done = _th.Event()
 
     def _drain() -> None:
         try:
             for line in proc.stdout:
-                chunks.append(line)
+                if not done.is_set():   # after we return, still drain so a job never blocks on a full pipe
+                    chunks.append(line)
         except Exception:
             pass
 
@@ -1064,8 +1069,11 @@ def _wait_or_cancel(proc, timeout: float, cancel) -> str:
             d.join(timeout=1)
             raise _Cancelled()
         if proc.poll() is not None:
-            d.join()
-            return "".join(chunks)
+            # A job left running in the background (`cmd &`) keeps the pipe open
+            # after the shell exits, so output gets a short grace, not a wait.
+            d.join(timeout=PIPE_GRACE_S)
+            done.set()
+            return "".join(list(chunks))
         if time.monotonic() >= deadline:
             raise subprocess.TimeoutExpired(proc.args, timeout)
         time.sleep(0.1)
@@ -1485,8 +1493,11 @@ def apply_edit(target: Path, old: str, new: str, replace_all: bool = False,
 
 def execute(name: str, arguments: dict, cfg: "dict | None" = None,
             cwd: "str | Path | None" = None,
-            cancel: "threading.Event | None" = None) -> str:
+            cancel: "threading.Event | None" = None, *, condense: bool = True) -> str:
     """Run a tool locally and return a string result for the model.
+
+    `condense=False` returns run_bash output uncut and saves no log: a `!`
+    command's output is the user's, and the session clips it itself.
 
     `cancel` is the session's interrupt flag; run_bash kills the whole
     process tree as soon as it is set.
@@ -1597,7 +1608,8 @@ def execute(name: str, arguments: dict, cfg: "dict | None" = None,
                     "smaller commands."
                 )
             # The "[exit N]" suffix is parsed by compact._describe_action.
-            return f"{condense_output(clean_output(out))}\n[exit {proc.returncode}]"
+            out = clean_output(out)
+            return f"{condense_output(out) if condense else out}\n[exit {proc.returncode}]"
         except Exception as e:
             return f"Error: {e}"
 

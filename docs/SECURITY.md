@@ -65,6 +65,17 @@ or a web page. So:
   output never becomes clickable, and they open in the real browser
 - navigation away from the engine origin is blocked
 
+## Commands you type
+
+A message that starts with `!` runs in the project folder without an
+approval dialog, like the Shell tab: it is you typing, not the agent. The
+command, its exit code and at most 4,000 characters of its output (the start
+and the end) become part of the chat: they are saved with it and sent with
+every later message, to whichever model answers, local or cloud, until you
+start a new chat. The rest is not sent or saved; the window shows up to 8,000
+characters of it until the app reloads. Do not `!cat` a secret you would not
+paste into a prompt.
+
 ## Secrets
 
 - API key: `~/.mesh-code/credentials`, created `0600` via `os.open` with
