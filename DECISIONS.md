@@ -35,3 +35,9 @@ that `protocol.py` and `types.ts` name the same events, and boots a
 PyInstaller freeze through its WebSocket. The release workflow calls it
 first. Windows cannot block yet because the suite still has POSIX-only
 paths; it runs with `continue-on-error` until it is green.
+
+## 2026-12-11 — macOS CI and release builds pin macos-15
+GitHub retired the macos-14 arm64 image, so macOS jobs are cancelled before
+they start. They pin `macos-15` rather than `macos-latest`, which GitHub
+moves to a new OS on its own schedule; a release build should change OS only
+in a commit.
