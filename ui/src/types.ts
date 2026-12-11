@@ -20,6 +20,7 @@ export const Ev = {
   TURN_FINISHED: 'turn.finished',
   TURN_ABORTED: 'turn.aborted',
   HOP_STARTED: 'hop.started',
+  HOP_USAGE: 'hop.usage',
   ASSISTANT_DELTA: 'assistant.delta',
   ASSISTANT_MESSAGE: 'assistant.message',
   ASSISTANT_PROGRESS: 'assistant.progress',
