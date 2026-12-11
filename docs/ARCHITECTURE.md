@@ -104,9 +104,10 @@ Kept deliberately small, so fixes can still flow between the CLI and here:
 | `tools.py` | `execute()` / `build_system_prompt()` take `cwd` | Same reason. Also: prompt text that described a terminal now describes a window. |
 | `config.py` | own config home; reads the CLI's credentials; raises instead of `sys.exit()` | This process serves every open window and must not die over one bad setting. |
 | `plan.py` | `to_dict()` replaces `render()` | The plan used to draw itself with `rich` markup — precisely the coupling that made a second frontend impossible. |
+| `compact.py` | also cuts old `!` command output, and holds its marker (`SHELL_MARK`) | A `!` message is a user message, which the CLI's compaction never touched. A sync from the CLI must keep it: `session.py` imports the marker. |
 
-Everything else — `client.py`, `router.py`, `memory.py`, `compact.py`,
-`loopguard.py`, `pricing.py`, `styles.py` — is byte-for-byte the CLI's.
+Everything else — `client.py`, `router.py`, `memory.py`, `loopguard.py`,
+`pricing.py`, `styles.py` — started as the CLI's and has changed here since.
 
 ## What was rebuilt rather than ported
 

@@ -41,3 +41,14 @@ GitHub retired the macos-14 arm64 image, so macOS jobs are cancelled before
 they start. They pin `macos-15` rather than `macos-latest`, which GitHub
 moves to a new OS on its own schedule; a release build should change OS only
 in a commit.
+
+## 2026-12-11 — main keeps Smart routing; from 0.3.0 only CI and `!` commands come over
+Decided by Raushan. Since #18 local models run inside Smart routing and #20's
+daily cap governs spend, so 0.3.0's policy ladder and user-set budget are not
+ported. The CI gate (#2) and `!` commands (#12) stand on their own. A `!`
+command's output is never logged: the model gets at most 4,000 characters of
+it and no log path to read.
+A `!` command that leaves a job running (`npm run dev &`) returns once the
+shell exits, after a one-second grace for output; the job keeps running.
+Old `!` output is compacted like tool output, to its command, exit code
+and last lines.
