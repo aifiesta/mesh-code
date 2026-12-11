@@ -26,3 +26,29 @@ drops electron-builder's platform peers (squirrel-windows, dmg-license)
 from the lock; `npm ci` on a default-configured runner then refuses it.
 Regenerate with `npx npm@10.9 install --package-lock-only
 --legacy-peer-deps=false` when `desktop/package.json` changes.
+
+## 2026-10-21 — tests run in ci on three oses and a frozen engine must boot before any release builds
+`release.yml` used to build installers from whatever tree carried the tag;
+the 64-test suite only ever ran on the authoring machine. `test.yml` now
+runs the engine tests on macOS, Ubuntu and Windows, builds the UI, checks
+that `protocol.py` and `types.ts` name the same events, and boots a
+PyInstaller freeze through its WebSocket. The release workflow calls it
+first. Windows cannot block yet because the suite still has POSIX-only
+paths; it runs with `continue-on-error` until it is green.
+
+## 2026-12-11 — macOS CI and release builds pin macos-15
+GitHub retired the macos-14 arm64 image, so macOS jobs are cancelled before
+they start. They pin `macos-15` rather than `macos-latest`, which GitHub
+moves to a new OS on its own schedule; a release build should change OS only
+in a commit.
+
+## 2026-12-11 — main keeps Smart routing; from 0.3.0 only CI and `!` commands come over
+Decided by Raushan. Since #18 local models run inside Smart routing and #20's
+daily cap governs spend, so 0.3.0's policy ladder and user-set budget are not
+ported. The CI gate (#2) and `!` commands (#12) stand on their own. A `!`
+command's output is never logged: the model gets at most 4,000 characters of
+it and no log path to read.
+A `!` command that leaves a job running (`npm run dev &`) returns once the
+shell exits, after a one-second grace for output; the job keeps running.
+Old `!` output is compacted like tool output, to its command, exit code
+and last lines.

@@ -600,6 +600,7 @@ export default function App() {
             ? client.fileUrl(session.id, session.file.root ?? session.workspace, session.file.path)
             : null}
           onInterrupt={() => { dispatch({ t: 'stopping', id: session.id }); client?.interrupt(session.id) }}
+          onRunCommand={(command) => client?.runCommand(session.id, command)}
           onMode={(m) => client?.setMode(session.id, m)}
           onDecide={(d) => session.approval && client?.approve(session.id, session.approval.token, d)}
           onAnswer={(a) => {
@@ -645,7 +646,7 @@ export default function App() {
   )
 }
 
-function SessionView({ s, controls, banner, profile, railOpen, onRailResize, railResizing, onSend, onInterrupt, onMode, onCommands, onLoadJournal, onDecide, approvalIsTop, onAnswer, onDismissAsk, onStopServer, onManageKey, onHideRail, onShowRail, onTermRun, onTermInterrupt, onTermClear, onCloseFile, onMention, onNeedFiles, onOpenRef, fileUrl }: {
+function SessionView({ s, controls, banner, profile, railOpen, onRailResize, railResizing, onSend, onInterrupt, onRunCommand, onMode, onCommands, onLoadJournal, onDecide, approvalIsTop, onAnswer, onDismissAsk, onStopServer, onManageKey, onHideRail, onShowRail, onTermRun, onTermInterrupt, onTermClear, onCloseFile, onMention, onNeedFiles, onOpenRef, fileUrl }: {
   s: SessionState
   controls: React.ReactNode
   /** The local model's setup card / download banner, when it has something to say. */
@@ -657,6 +658,7 @@ function SessionView({ s, controls, banner, profile, railOpen, onRailResize, rai
   onOpenRef: (path: string) => void
   fileUrl: string | null
   onInterrupt: () => void
+  onRunCommand: (command: string) => void
   onMode: (m: Mode) => void
   onCommands: () => void
   onLoadJournal: () => void
@@ -753,6 +755,17 @@ function SessionView({ s, controls, banner, profile, railOpen, onRailResize, rai
                 )
               case 'tool':
                 return <ToolCardView key={m.id} card={m.card} />
+              case 'shell':
+                return (
+                  <div className={`tool-card shell-card ${m.running ? 'running' : m.ok ? 'ok' : 'error'}`} key={m.id} id={`m-${m.id}`}>
+                    <div className="tool-head">
+                      <span className="tool-icon">$</span>
+                      <span className="tool-summary mono">{m.command}</span>
+                      <span className="tool-state">{m.running ? <span className="pulse">running…</span> : m.ok ? 'done' : 'failed'}</span>
+                    </div>
+                    {m.output && <pre className="tool-body">{m.output}</pre>}
+                  </div>
+                )
               case 'plan':
                 return <PlanCard key={m.id} plan={m.plan} />
               case 'helpers':
@@ -813,6 +826,7 @@ function SessionView({ s, controls, banner, profile, railOpen, onRailResize, rai
           controls={controls}
           onSend={onSend}
           onInterrupt={onInterrupt}
+          onRunCommand={onRunCommand}
           onMode={onMode}
           onCommands={onCommands}
           fileIndex={s.fileIndex}

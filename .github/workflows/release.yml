@@ -21,12 +21,16 @@ env:
   RELEASE_REPO: ${{ vars.RELEASE_REPO || github.repository }}
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
   build:
+    needs: test
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             target: mac
           - os: ubuntu-22.04
             target: linux

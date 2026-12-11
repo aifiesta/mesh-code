@@ -38,12 +38,13 @@ class Event:
     """engine -> frontend."""
 
     # ---- lifecycle
+    ENGINE_READY = "engine.ready"    # first frame on a new socket: sessions, settings, catalog
+    KEY_RESULT = "key.result"        # outcome of save.key / clear.key
     SESSION_STARTED = "session.started"
     HISTORY = "history"              # replay of a session's conversation for the UI
     CHAT_CLEARED = "chat.cleared"    # the session's conversation was reset
     JOURNAL = "journal"              # the project journal markdown
     SESSION_CLOSED = "session.closed"
-    WORKSPACE_CHANGED = "workspace.changed"
 
     # ---- one user prompt and everything it causes
     TURN_STARTED = "turn.started"
@@ -80,6 +81,8 @@ class Event:
     ERROR = "error"
     COMPACTED = "compacted"
     ROUTED = "routed"                  # smart router picked a model
+    COMMAND_STARTED = "command.started"    # a `!` command the user typed
+    COMMAND_FINISHED = "command.finished"
     SETTINGS = "settings"              # schema + current values
     CATALOG = "catalog"                # model list with context + pricing
     FX = "fx"                          # display currency + USD exchange rate
@@ -105,6 +108,7 @@ class Request:
     APPROVAL_RESPONSE = "approval.response"   # reply to TOOL_PROPOSED
     ASK_RESPONSE = "ask.response"             # reply to ASK_USER
     SET_MODE = "set.mode"
+    RUN_COMMAND = "run.command"     # `!cmd` from the composer: run it, show it, tell the model
     SET_MODEL = "set.model"
     SET_ROUTE = "set.route"
     ESCALATE = "escalate"            # step up from the model serving now ({harder})
@@ -113,7 +117,6 @@ class Request:
     OPEN_WORKSPACE = "open.workspace"
     ADD_FOLDER = "add.folder"        # another browsable root, same window
     REMOVE_FOLDER = "remove.folder"
-    SET_ACTIVE_FOLDER = "set.active.folder"  # which root the AGENT works in
     NEW_SESSION = "new.session"
     NEW_CHAT = "new.chat"            # reset THIS session's conversation (keeps servers)
     GET_HISTORY = "get.history"      # ask for a replayable conversation history

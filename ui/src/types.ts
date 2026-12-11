@@ -20,6 +20,7 @@ export const Ev = {
   TURN_FINISHED: 'turn.finished',
   TURN_ABORTED: 'turn.aborted',
   HOP_STARTED: 'hop.started',
+  HOP_USAGE: 'hop.usage',
   ASSISTANT_DELTA: 'assistant.delta',
   ASSISTANT_MESSAGE: 'assistant.message',
   ASSISTANT_PROGRESS: 'assistant.progress',
@@ -41,6 +42,8 @@ export const Ev = {
   COMPACTED: 'compacted',
   ROUTED: 'routed',
   HELPERS: 'helpers',
+  COMMAND_STARTED: 'command.started',
+  COMMAND_FINISHED: 'command.finished',
   ENGINE_READY: 'engine.ready',
   HISTORY: 'history',
   CHAT_CLEARED: 'chat.cleared',
@@ -59,6 +62,7 @@ export const Req = {
   SET_MODE: 'set.mode',
   SET_MODEL: 'set.model',
   SET_ROUTE: 'set.route',
+  RUN_COMMAND: 'run.command',
   ESCALATE: 'escalate',
   DEESCALATE: 'deescalate',
   LOCAL_STATUS: 'local.status',
@@ -134,6 +138,7 @@ export type Msg =
   | { kind: 'user'; id: string; text: string; attachments?: string[]; refs?: string[] }
   | { kind: 'assistant'; id: string; text: string; streaming?: boolean; model?: string }
   | { kind: 'tool'; id: string; card: ToolCard }
+  | { kind: 'shell'; id: string; callId: string; command: string; output?: string; ok?: boolean; running: boolean }
   | { kind: 'notice'; id: string; level: string; text: string; detail?: any }
   | { kind: 'turn'; id: string; cost: number; tokens: number; elapsed: number; model: string; hops: number; estimated?: boolean; bill?: Bill | null
       /** Steps that ran on the local model, and whether the turn stepped up from it. */

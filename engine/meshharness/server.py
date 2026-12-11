@@ -160,7 +160,7 @@ class Engine:
         # Count both natural and aborted ends: a turn the user stopped after
         # real spend must still reach the lifetime tally, or the total drifts
         # down with every interrupt.
-        if ev.get("type") in (Event.TURN_FINISHED, Event.TURN_ABORTED,
+        if ev.get("type") in (Event.TURN_FINISHED, Event.TURN_ABORTED, Event.COMMAND_FINISHED,
                               Event.SESSION_STARTED, Event.CHAT_CLEARED):
             sess = self.sessions.get(ev.get("session") or "")
             if sess:
@@ -533,7 +533,7 @@ def create_app(engine: Engine, ui_dir: Path | None = None) -> FastAPI:
         await ws.accept()
         engine.clients.add(ws)
         await ws.send_text(json.dumps(event(
-            "engine.ready",
+            Event.ENGINE_READY,
             sessions=[s.describe() for s in engine.sessions.values()],
             has_key=bool(engine.cfg.get("api_key")),
             settings=settings_mod.describe(engine.cfg),
@@ -653,7 +653,7 @@ async def handle_request(engine: Engine, msg: dict) -> None:
                 for sess in engine.sessions.values():
                     sess.cfg["api_key"] = key
                 await engine.catalog()
-            engine.emit(event("key.result", None, ok=ok, detail=detail,
+            engine.emit(event(Event.KEY_RESULT, None, ok=ok, detail=detail,
                               profile=engine.profile()))
             return
 
@@ -666,7 +666,7 @@ async def handle_request(engine: Engine, msg: dict) -> None:
             try:
                 config_mod.CREDENTIALS_FILE.unlink(missing_ok=True)
             except OSError as e:
-                engine.emit(event("key.result", None, ok=False,
+                engine.emit(event(Event.KEY_RESULT, None, ok=False,
                                   detail=f"could not remove the stored key ({e})"))
                 return
             cli_key = config_mod._load_cli_api_key()
@@ -678,7 +678,7 @@ async def handle_request(engine: Engine, msg: dict) -> None:
                              "signed in, so that key is now in use.")
             engine._catalog = None
             engine._catalog_retry_after = 0.0
-            engine.emit(event("key.result", None, ok=bool(cli_key),
+            engine.emit(event(Event.KEY_RESULT, None, ok=bool(cli_key),
                               detail=fell_back or "Signed out.",
                               cleared=True, profile=engine.profile()))
             return
@@ -828,6 +828,8 @@ async def handle_request(engine: Engine, msg: dict) -> None:
             except (files_mod.FileOpError, files_mod.OutsideWorkspace) as e:
                 engine.emit(event(Event.FILE_OP, sid, ok=False, op=kind,
                                   root=msg.get("root"), path=path, error=str(e)))
+        elif kind == Request.RUN_COMMAND:
+            s.run_command(msg.get("command") or "")
         elif kind == Request.TERM_RUN:
             s.terminal().run(msg.get("command") or "")
         elif kind == Request.TERM_INTERRUPT:
