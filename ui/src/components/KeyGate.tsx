@@ -1,17 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Wordmark } from './Logo'
 
-/**
- * Connect, replace, or remove the Mesh API key.
- *
- * One component, two placements. As a `gate` it is the first-run screen; as
- * a `modal` it is how you change keys later — which had no route at all
- * before: the gate only ever appeared when NO key was stored, so anyone
- * whose key was picked up from the meshapi CLI had no way to set their own.
- *
- * The key is verified against the gateway before it is saved, so a typo
- * fails here rather than on the first prompt.
- */
+/** Sign in with Milo, or connect, replace or remove a Mesh API key: the first-run
+ *  `gate`, or the `modal` for changing it later. A pasted key is verified before it is saved. */
 export function KeyGate({ variant = 'gate', error, resultAt, hint, source, company, miloLink, onSave, onMilo, onMiloCancel, onClear, onClose }: {
   variant?: 'gate' | 'modal'
   error: string | null
@@ -31,13 +22,10 @@ export function KeyGate({ variant = 'gate', error, resultAt, hint, source, compa
   const [sent, setSent] = useState(false)
   const [waiting, setWaiting] = useState(false)
 
-  // Any result clears the pending state. Watching only `error` meant a
-  // SUCCESS left the button reading "Verifying…" forever in modal mode —
-  // the full-screen gate got away with it only because it unmounts.
+  // Any result clears the pending state: the modal stays mounted after a success.
   useEffect(() => { setSent(false); setWaiting(false) }, [error, resultAt])
 
-  // And bound the wait regardless: if the engine never answers — dropped
-  // socket, killed process — the button must still come back.
+  // The button comes back even if the engine never answers.
   useEffect(() => {
     if (!sent) return
     const t = setTimeout(() => setSent(false), 25000)
