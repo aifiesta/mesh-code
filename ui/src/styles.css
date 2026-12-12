@@ -1409,6 +1409,18 @@ mark { background: none; color: var(--brand); font-weight: 700; padding: 0; }
 .gate-card label { display: block; font-size: var(--t-sm); color: var(--ink-2); margin-bottom: 16px; }
 .gate-card input { margin-top: 7px; font-family: var(--sans); }
 .gate-error { color: var(--danger); font-size: var(--t-sm); margin-bottom: 13px; }
+.milo-btn { margin-bottom: 4px; }
+.milo-wait {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-size: var(--t-sm); color: var(--ink-2); margin-bottom: 4px;
+}
+.milo-wait a { color: var(--brand); }
+.milo-wait .btn { margin-left: auto; }
+.gate-or {
+  display: flex; align-items: center; gap: 10px; margin: 18px 0 14px;
+  font-size: var(--t-xs); color: var(--ink-3); text-transform: uppercase; letter-spacing: .12em;
+}
+.gate-or::before, .gate-or::after { content: ""; flex: 1; height: 1px; background: var(--hair); }
 .fine { font-size: var(--t-xs); color: var(--ink-3); margin: 18px 0 0; line-height: 1.6; }
 .fine code { font-family: var(--mono); font-size: var(--t-xs); }
 

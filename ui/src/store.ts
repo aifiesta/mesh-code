@@ -64,6 +64,8 @@ export type AppState = {
   /** Last key.result. `at` is what lets the UI react to a repeat
    *  of the same outcome — two successes in a row are two events. */
   keyResult: { ok: boolean; detail: string; cleared: boolean; at: number } | null
+  /** The Milo approval page while Sign in with Milo waits on the browser. */
+  miloLink: string | null
   configError: { key: string; message: string } | null
   /** Display currency and its rate. Amounts stay in dollars; this only formats them. */
   fx: Fx
@@ -92,6 +94,7 @@ export const initialState: AppState = {
   routeExplain: null,
   profile: null,
   keyResult: null,
+  miloLink: null,
   configError: null,
   fx: USD_FX,
   local: null,
@@ -277,9 +280,16 @@ export function reduce(state: AppState, action: Action): AppState {
     case Ev.CONFIG_ERROR:
       return { ...state, configError: { key: d.key, message: d.message } }
 
+    case Ev.MILO_LINK:
+      return { ...state, miloLink: d.url ?? null }
+
+    case Ev.PROFILE:
+      return { ...state, profile: d.profile ?? state.profile }
+
     case Ev.KEY_RESULT:
       return {
         ...state,
+        miloLink: null,
         // A FAILED replacement must not log you out. The engine verifies a
         // new key BEFORE saving, so the old working key is still in force —
         // downgrading hasKey here threw a signed-in user to the full-screen
