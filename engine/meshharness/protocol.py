@@ -95,6 +95,8 @@ class Event:
     LOCAL_STATUS = "local.status"      # the local model layer: hardware, models, server, jobs
     LOCAL_PROGRESS = "local.progress"  # one download job's phase and bytes
     LOCAL_READY = "local.ready"        # a model finished installing
+    MILO_LINK = "milo.link"            # the approval page Sign in with Milo opened
+    PROFILE = "profile"                # the account panel changed (Milo budget)
 
 
 class Request:
@@ -124,6 +126,8 @@ class Request:
     COMPACT = "compact"
     SAVE_KEY = "save.key"
     CLEAR_KEY = "clear.key"       # forget the key this app stored
+    MILO_SIGN_IN = "milo.sign_in"    # get a key by approving in Milo
+    MILO_CANCEL = "milo.cancel"
     SET_CONFIG = "set.config"        # one validated setting, from any surface
     ROUTE_PREVIEW = "route.preview"  # "which model would you pick, and why?"
     LIST_DIR = "list.dir"            # one directory of the workspace tree

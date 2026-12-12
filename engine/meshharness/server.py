@@ -46,6 +46,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import files as files_mod
+from . import milo as milo_mod
 from . import settings as settings_mod
 from .core import fx as fx_mod
 from .core import __version__
@@ -118,6 +119,9 @@ class Engine:
         self.usage = config_mod.load_usage()
         # Display-only exchange rate. Fetched in the background, never in a turn.
         self.fx = fx_mod.RateKeeper()
+        self._milo_task: asyncio.Task | None = None
+        self._milo_unsubscribe = [milo_mod.on_new_key(self._adopt_renewed_key),
+                                  milo_mod.on_signed_out(self.milo_signed_out)]
         # Browsable roots for the explorer, keyed by absolute path. The
         # ACTIVE one is the session's workspace — the only place the agent
         # reads, writes or runs commands. Extra folders are for looking at
@@ -368,12 +372,15 @@ class Engine:
         credential one screenshot away from being leaked.
         """
         key = self.cfg.get("api_key") or ""
+        env_key = os.environ.get("MESHAPI_API_KEY") or os.environ.get("MESH_API_KEY")
+        milo = milo_mod.active()
         return {
             "signed_in": bool(key),
             "key_hint": f"…{key[-4:]}" if len(key) >= 4 else "",
+            "milo": milo.get("account") if milo else None,
             "key_source": (
-                "environment" if os.environ.get("MESHAPI_API_KEY") or
-                os.environ.get("MESH_API_KEY")
+                "environment" if env_key
+                else "Milo" if milo
                 else "meshapi CLI" if not config_mod.CREDENTIALS_FILE.exists()
                 and config_mod.CLI_CREDENTIALS_FILE.exists()
                 else "this app"),
@@ -390,7 +397,7 @@ class Engine:
                 "turns": int(self.usage.get("turns", 0)),
                 "since": self.usage.get("since"),
             },
-            "account_url": "https://app.meshapi.ai",
+            "account_url": f"{milo['site']}/member" if milo else "https://app.meshapi.ai",
         }
 
     # -- display currency ---------------------------------------------------
@@ -410,6 +417,79 @@ class Engine:
         if fresh is not None and (self.cfg.get("currency") or "USD") == code:
             self.emit(event(Event.FX, None, **fresh))
 
+    def use_key(self, key: str) -> None:
+        """Make `key` the one every chat and the catalog use."""
+        self.cfg["api_key"] = key
+        self.cfg["base_url"] = config_mod._validate_base_url(
+            os.getenv("MESHAPI_BASE_URL") or config_mod._milo_gateway()
+            or config_mod.DEFAULT_CONFIG["base_url"])
+        self._catalog = None
+        self._catalog_retry_after = 0.0
+        for sess in list(self.sessions.values()):
+            sess.cfg["api_key"] = key
+            sess.cfg["base_url"] = self.cfg["base_url"]
+
+    def _adopt_renewed_key(self, key: str) -> None:
+        # Runs on the chat's worker thread that got the new key from Milo.
+        self.cfg["api_key"] = key
+        self._catalog_retry_after = 0.0
+        for sess in list(self.sessions.values()):
+            sess.cfg["api_key"] = key
+        self.emit(event(Event.PROFILE, None, profile=self.profile()))
+
+    def milo_signed_out(self) -> None:
+        self.after_milo("Milo signed this device out. Sign in again to keep working.")
+
+    def after_milo(self, detail: str) -> None:
+        """Once the Milo sign-in is gone: the meshapi CLI's key if it has one, else no key."""
+        cli_key = config_mod._load_cli_api_key()
+        self.use_key(cli_key)
+        if cli_key:
+            detail = f"{detail} The meshapi CLI is signed in, so its key is now in use.".strip()
+            # ok=True shows no error text in the window, so say it as a notice too.
+            self.emit(event(Event.NOTICE, None, level="warn", app=True, message=detail))
+        self.emit(event("key.result", None, ok=bool(cli_key), cleared=True,
+                        detail=detail, profile=self.profile()))
+
+    async def milo_loop(self) -> None:
+        # The budget box: Milo's account check, every few minutes while signed in.
+        while True:
+            try:
+                if await milo_mod.refresh_account() is not None:
+                    self.emit(event(Event.PROFILE, None, profile=self.profile()))
+            except milo_mod.SignedOut:
+                pass   # milo_signed_out already ran as its listener
+            except Exception:
+                pass   # one failed check must not stop the next
+            await asyncio.sleep(300)
+
+    async def milo_sign_in(self) -> None:
+        try:
+            result = await milo_mod.sign_in(
+                milo_mod.device_name(),
+                on_link=lambda url: self.emit(event(Event.MILO_LINK, None, url=url)))
+        except asyncio.CancelledError:
+            self.emit(event("key.result", None, ok=False, detail="Sign-in cancelled."))
+            return
+        except asyncio.TimeoutError:
+            detail = "Nobody approved in the browser within 5 minutes. Try again."
+        except milo_mod.SignInFailed as e:
+            detail = str(e)
+        except httpx.HTTPError as e:
+            detail = f"Couldn't reach Milo ({type(e).__name__})."
+        except Exception as e:
+            detail = f"Sign-in with Milo failed ({type(e).__name__})."
+        else:
+            self.use_key(result["mesh_api_key"])
+            company = (result.get("account") or {}).get("company")
+            self.emit(event("key.result", None, ok=True,
+                            detail=f"Signed in with Milo{f' for {company}' if company else ''}.",
+                            profile=self.profile()))
+            await self.catalog()
+            self.emit(event(Event.PROFILE, None, profile=self.profile()))
+            return
+        self.emit(event("key.result", None, ok=False, detail=detail))
+
     async def fx_loop(self) -> None:
         # Cheap check (reads one small file); a fetch happens only when the
         # saved rate is a day old, or 15 minutes after every service failed.
@@ -418,6 +498,9 @@ class Engine:
             await asyncio.sleep(fx_mod.RETRY_AFTER)
 
     def shutdown(self) -> None:
+        for unsubscribe in self._milo_unsubscribe:
+            unsubscribe()
+        self._milo_unsubscribe = []   # shutdown can run twice (lifespan, then the caller)
         for s in list(self.sessions.values()):
             s.close()
         self.sessions.clear()
@@ -432,6 +515,7 @@ def create_app(engine: Engine, ui_dir: Path | None = None) -> FastAPI:
         engine.spawn(engine.pump())
         engine.spawn(engine.catalog())
         engine.spawn(engine.fx_loop())
+        engine.spawn(engine.milo_loop())
         engine.spawn(asyncio.to_thread(engine.local.boot))
         try:
             yield
@@ -644,17 +728,34 @@ async def handle_request(engine: Engine, msg: dict) -> None:
 
         if kind == Request.SAVE_KEY:
             key = (msg.get("key") or "").strip()
-            ok, detail = await _verify_key(engine.cfg["base_url"], key)
+            milo = milo_mod.active()
+            # A pasted key belongs on the default gateway, not the one Milo's key was minted on.
+            base = (config_mod._validate_base_url(os.getenv("MESHAPI_BASE_URL")
+                    or config_mod.DEFAULT_CONFIG["base_url"]) if milo else engine.cfg["base_url"])
+            ok, detail = await _verify_key(base, key)
             if ok:
+                if milo:
+                    await milo_mod.sign_out()   # a pasted key replaces the Milo one
                 config_mod.save_api_key(key)
-                engine.cfg["api_key"] = key
-                engine._catalog = None
-                engine._catalog_retry_after = 0.0
-                for sess in engine.sessions.values():
-                    sess.cfg["api_key"] = key
+                engine.use_key(key)
                 await engine.catalog()
             engine.emit(event("key.result", None, ok=ok, detail=detail,
                               profile=engine.profile()))
+            return
+
+        if kind == Request.MILO_SIGN_IN:
+            if engine._milo_task is None or engine._milo_task.done():
+                engine._milo_task = engine.spawn(engine.milo_sign_in())
+            return
+
+        if kind == Request.MILO_CANCEL:
+            if engine._milo_task is not None and not engine._milo_task.done():
+                engine._milo_task.cancel()
+            return
+
+        if kind == Request.CLEAR_KEY and milo_mod.active():
+            await milo_mod.sign_out()
+            engine.after_milo("")
             return
 
         if kind == Request.CLEAR_KEY:

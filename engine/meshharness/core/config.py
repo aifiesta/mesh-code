@@ -41,6 +41,8 @@ HISTORY_FILE = CONFIG_DIR / "history"
 # config.json — save_config() strips api_key on every write, so a key stored
 # in config.json would silently vanish on the next /model or /route change.
 CREDENTIALS_FILE = CONFIG_DIR / "credentials"
+# Sign in with Milo: the device token that renews the key above (milo.py).
+MILO_FILE = CONFIG_DIR / "milo.json"
 # Backgrounded server pids/ports, persisted so a crashed meshapi can offer
 # to clean them up on next launch (a hard kill skips atexit/SIGTERM).
 SERVERS_FILE = CONFIG_DIR / "servers.json"
@@ -298,9 +300,19 @@ def load_config() -> dict:
         except OSError:
             pass
     cfg["base_url"] = _validate_base_url(
-        os.getenv("MESHAPI_BASE_URL", cfg["base_url"])
+        os.getenv("MESHAPI_BASE_URL") or _milo_gateway() or cfg["base_url"]
     )
     return cfg
+
+
+def _milo_gateway() -> str:
+    """The Mesh address a Milo key was minted on (a dev Milo uses dev Mesh)."""
+    from .. import milo
+    d = milo.active()
+    try:
+        return _validate_base_url(milo.gateway_url(d)) if d and d.get("gateway") else ""
+    except InsecureBaseURL:
+        return ""
 
 
 # Keys that are RESOLVED AT RUNTIME (from the environment, or a credentials
