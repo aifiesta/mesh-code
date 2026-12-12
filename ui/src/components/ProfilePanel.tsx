@@ -28,8 +28,21 @@ export function ProfilePanel({ profile, sessionCost, sessionTokens, onManageKey 
       </div>
 
       <button className="btn subtle wide" onClick={onManageKey}>
-        {profile.signed_in ? 'Replace API key' : 'Connect an API key'}
+        {profile.milo ? 'Milo sign-in' : profile.signed_in ? 'Replace API key' : 'Connect an API key'}
       </button>
+
+      {profile.milo && (
+        <>
+          <div className="profile-head">
+            {profile.milo.company}
+            <span title="Your company's budget for you over the last 30 days, set in Milo.">ⓘ</span>
+          </div>
+          {profile.milo.department && <Row label="Team" value={profile.milo.department} />}
+          <Row label="Budget left"
+               value={`${money(profile.milo.leftUsd, (n) => '$' + n.toFixed(2))} of ${money(profile.milo.totalUsd, (n) => '$' + n.toFixed(0))}`}
+               mono accent />
+        </>
+      )}
 
       <div className="profile-head">This session</div>
       <Row label="Spent" value={money(sessionCost, (n) => '$' + n.toFixed(4))} mono accent />
@@ -57,7 +70,7 @@ export function ProfilePanel({ profile, sessionCost, sessionTokens, onManageKey 
       <a className="btn subtle wide profile-link"
          href={profile.account_url ?? 'https://app.meshapi.ai'}
          target="_blank" rel="noreferrer noopener">
-        Account &amp; billing <IconExternal size={11} />
+        {profile.milo ? 'Open Milo' : <>Account &amp; billing</>} <IconExternal size={11} />
       </a>
 
       <p className="profile-note">

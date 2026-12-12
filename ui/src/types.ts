@@ -46,6 +46,8 @@ export const Ev = {
   CHAT_CLEARED: 'chat.cleared',
   JOURNAL: 'journal',
   KEY_RESULT: 'key.result',
+  MILO_LINK: 'milo.link',
+  PROFILE: 'profile',
   LOCAL_STATUS: 'local.status',
   LOCAL_PROGRESS: 'local.progress',
   LOCAL_READY: 'local.ready',
@@ -81,6 +83,8 @@ export const Req = {
   COMPACT: 'compact',
   SAVE_KEY: 'save.key',
   CLEAR_KEY: 'clear.key',
+  MILO_SIGN_IN: 'milo.sign_in',
+  MILO_CANCEL: 'milo.cancel',
   SET_CONFIG: 'set.config',
   LIST_DIR: 'list.dir',
   READ_FILE: 'read.file',
@@ -321,6 +325,18 @@ export type Profile = {
    *  none to a data-plane key, so this is a local tally, labelled as one. */
   lifetime?: { cost: number; tokens: number; turns: number; since: number | null }
   account_url?: string
+  /** Set when the key came from Sign in with Milo: the company's budget for this person. */
+  milo?: MiloAccount | null
+}
+
+export type MiloAccount = {
+  company: string
+  department: string | null
+  leftUsd: number
+  totalUsd: number
+  providers: string[]
+  defaultModel: string | null
+  canRequest: boolean
 }
 
 export type RouteExplain = {

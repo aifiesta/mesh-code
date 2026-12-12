@@ -120,6 +120,8 @@ export class EngineClient {
   saveKey(key: string) {
     this.send(Req.SAVE_KEY, { key })
   }
+  miloSignIn() { this.send(Req.MILO_SIGN_IN, {}) }
+  miloCancel() { this.send(Req.MILO_CANCEL, {}) }
 
   /** Beta feedback → the engine relays it to the Google Form (POST
    *  /api/feedback). Plain HTTP rather than the socket: a one-shot

@@ -64,6 +64,8 @@ export type AppState = {
   /** Last key.result. `at` is what lets the UI react to a repeat
    *  of the same outcome — two successes in a row are two events. */
   keyResult: { ok: boolean; detail: string; cleared: boolean; at: number } | null
+  /** The Milo approval page while Sign in with Milo waits on the browser. */
+  miloLink: string | null
   configError: { key: string; message: string } | null
   /** Display currency and its rate. Amounts stay in dollars; this only formats them. */
   fx: Fx
@@ -92,6 +94,7 @@ export const initialState: AppState = {
   routeExplain: null,
   profile: null,
   keyResult: null,
+  miloLink: null,
   configError: null,
   fx: USD_FX,
   local: null,
@@ -277,14 +280,18 @@ export function reduce(state: AppState, action: Action): AppState {
     case Ev.CONFIG_ERROR:
       return { ...state, configError: { key: d.key, message: d.message } }
 
+    case Ev.MILO_LINK:
+      return { ...state, miloLink: d.url ?? null }
+
+    case Ev.PROFILE:
+      return { ...state, profile: d.profile ?? state.profile }
+
     case Ev.KEY_RESULT:
       return {
         ...state,
-        // A FAILED replacement must not log you out. The engine verifies a
-        // new key BEFORE saving, so the old working key is still in force —
-        // downgrading hasKey here threw a signed-in user to the full-screen
-        // gate (which has no cancel) over a single typo. Only ok:true or an
-        // explicit clear moves it.
+        miloLink: null,
+        // A failed replacement keeps you signed in: the engine verifies before saving,
+        // so the old key still works. Only ok:true or an explicit clear moves hasKey.
         hasKey: d.ok ? true : (d.cleared ? false : state.hasKey),
         keyError: d.ok ? null : (d.detail ?? 'key rejected'),
         profile: d.profile ?? state.profile,
@@ -308,10 +315,7 @@ export function reduce(state: AppState, action: Action): AppState {
         ...state,
         sessions: { ...state.sessions, [sid]: s },
         order: state.order.includes(sid) ? state.order : [...state.order, sid],
-        // Always focus it. This used to be `state.active ?? sid`, so opening
-        // a second project left the first one active: the new project's chat
-        // was never shown and everything typed went into the old thread,
-        // which is what made every project look like one merged chat.
+        // Always focus the new chat, or typing goes into the previous project's thread.
         active: sid,
       }
     }

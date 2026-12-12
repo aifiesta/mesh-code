@@ -160,9 +160,15 @@ is here for when they are.
 ## First launch
 
 You'll be asked for a Mesh API key ([app.meshapi.ai](https://app.meshapi.ai)).
-It is stored in the system keychain, owner-only, and sent nowhere but the
-Mesh gateway. If you already use the `meshapi` CLI, your existing key is
+It is stored in `~/.mesh-code` with owner-only permissions, and sent
+nowhere but the Mesh gateway. If you already use the `meshapi` CLI, your existing key is
 picked up automatically.
+
+If your company uses Milo, choose **Sign in with Milo** instead. You approve
+in the browser, and Milo gives this computer its own Mesh key with the budget
+and models your admin set. The account menu shows the company and the budget
+left; sign out there too. `MILO_API_URL` and `MILO_SITE_URL` point it at
+another Milo, for example a local one.
 
 ## Honest limits
 

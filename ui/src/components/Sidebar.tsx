@@ -62,6 +62,7 @@ export function Sidebar({
   onHide: () => void
 }) {
   const { money } = useMoney()
+  const milo = profile?.milo
   const [menu, setMenu] = useState(false)
   const [feedback, setFeedback] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -137,15 +138,16 @@ export function Sidebar({
       <div className="side-foot" ref={menuRef}>
         {menu && (
           <div className="side-menu">
-            {/* Identity first, and honest about it: the gateway exposes no
-                name, email or plan to a data-plane key, so the key itself
-                and where it came from IS the identity we can show. */}
+            {/* A pasted key has no name or plan behind it, so the key and its source
+                are the identity; a Milo sign-in adds the company and budget. */}
             <div className="menu-identity">
               <span className="avatar lg">{initial(profile)}</span>
               <span>
-                <strong>{profile?.signed_in ? 'Signed in to Mesh' : 'Not signed in'}</strong>
-                <em>{profile?.key_hint ? `Key ${profile.key_hint}` : 'No key stored'}
-                  {profile?.key_source && ` · ${profile.key_source}`}</em>
+                <strong>{milo ? `Signed in with Milo` : profile?.signed_in ? 'Signed in to Mesh' : 'Not signed in'}</strong>
+                <em>{milo
+                  ? `${milo.company} · ${money(milo.leftUsd, (n) => '$' + n.toFixed(2))} of ${money(milo.totalUsd, (n) => '$' + n.toFixed(0))} left`
+                  : <>{profile?.key_hint ? `Key ${profile.key_hint}` : 'No key stored'}
+                    {profile?.key_source && ` · ${profile.key_source}`}</>}</em>
               </span>
             </div>
 
@@ -157,7 +159,7 @@ export function Sidebar({
                 Commands <kbd>⌘K</kbd>
               </button>
               <button onClick={() => { setMenu(false); onManageKey() }}>
-                {profile?.signed_in ? 'Replace API key' : 'Connect an API key'}
+                {milo ? 'Milo sign-in' : profile?.signed_in ? 'Replace API key' : 'Connect an API key'}
               </button>
             </div>
 
@@ -181,7 +183,7 @@ export function Sidebar({
               </button>
               <button onClick={() => { setMenu(false)
                 window.open(profile?.account_url ?? 'https://app.meshapi.ai', '_blank', 'noopener') }}>
-                Account &amp; billing <span className="ext"><IconExternal size={11} /></span>
+                {milo ? 'Open Milo' : <>Account &amp; billing</>} <span className="ext"><IconExternal size={11} /></span>
               </button>
             </div>
           </div>
@@ -190,9 +192,10 @@ export function Sidebar({
         <button className="side-account" onClick={() => setMenu((m) => !m)}>
           <span className="avatar">{initial(profile)}</span>
           <span className="account-text">
-            <strong>{profile?.signed_in ? 'Mesh account' : 'No key'}</strong>
+            <strong>{milo ? milo.company : profile?.signed_in ? 'Mesh account' : 'No key'}</strong>
             <em>
-              {profile?.models ? `${profile.models.toLocaleString()} models` : 'Not connected'}
+              {milo ? `${money(milo.leftUsd, (n) => '$' + n.toFixed(2))} left`
+                : profile?.models ? `${profile.models.toLocaleString()} models` : 'Not connected'}
               {profile?.lifetime?.cost ? ` · ${money(profile.lifetime.cost, (n) => '$' + n.toFixed(2))}` : ''}
             </em>
           </span>

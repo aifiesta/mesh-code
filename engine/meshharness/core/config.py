@@ -41,6 +41,8 @@ HISTORY_FILE = CONFIG_DIR / "history"
 # config.json — save_config() strips api_key on every write, so a key stored
 # in config.json would silently vanish on the next /model or /route change.
 CREDENTIALS_FILE = CONFIG_DIR / "credentials"
+# Sign in with Milo: the device token that renews the key above (milo.py).
+MILO_FILE = CONFIG_DIR / "milo.json"
 # Backgrounded server pids/ports, persisted so a crashed meshapi can offer
 # to clean them up on next launch (a hard kill skips atexit/SIGTERM).
 SERVERS_FILE = CONFIG_DIR / "servers.json"
@@ -156,14 +158,8 @@ def _validate_base_url(url: str) -> str:
     u = url.strip().rstrip("/")
     if u.startswith("https://"):
         return u
-    # http:// is allowed ONLY for a genuinely-local host. Bound the host match
-    # so http://localhost.evil.com / http://127.0.0.1.attacker can't smuggle the
-    # bearer key to an external host in cleartext.
-    # http:// allowed ONLY for a genuinely-local host. Use the URL parser's
-    # host extraction — the same host the HTTP client actually connects to —
-    # so http://localhost.evil.com and http://127.0.0.1.evil.com resolve to
-    # their real external hostnames and are rejected, not smuggled as "local"
-    # (a prefix check let them through; a hand-split broke IPv6 [::1]).
+    # http:// only for a loopback host, read with the URL parser (the host the client
+    # really connects to), so http://localhost.evil.com can't carry the key in cleartext.
     if u.startswith("http://"):
         try:
             host = (urlparse(u).hostname or "").lower()
@@ -171,10 +167,7 @@ def _validate_base_url(url: str) -> str:
             host = ""
         if host in ("localhost", "127.0.0.1", "::1"):
             return u
-    # The CLI exited the process here. The harness engine serves every
-    # open window from one process, so killing it over one bad value would
-    # take unrelated sessions down with it — raise and let the caller show
-    # the error in the UI.
+    # Raise rather than exit: one engine serves every window, so the caller shows the error.
     raise InsecureBaseURL(
         f"refusing to use base_url {url!r} — must be https:// (or "
         "http://localhost for local dev). The Authorization header carries "
@@ -245,9 +238,8 @@ def load_config() -> dict:
         CONFIG_FILE.write_text(
             json.dumps(dict(DEFAULT_CONFIG, last_seen_version=_v), indent=2))
     secure_file(CONFIG_FILE)
-    # A corrupt/non-object config.json must NEVER brick launch (a truncated
-    # write, a bad hand-edit). Every other loader here already degrades to a
-    # default — load_config used to be the exception and would crash the CLI.
+    # A corrupt or non-object config.json (truncated write, bad hand-edit) falls
+    # back to the defaults instead of stopping the launch.
     try:
         loaded = json.loads(CONFIG_FILE.read_text())
         if not isinstance(loaded, dict):
@@ -271,17 +263,11 @@ def load_config() -> dict:
     from . import styles as _styles
     cfg["output_style"] = (_styles.normalize(cfg.get("output_style"))
                            or _styles.DEFAULT)
-    # `route` (cheapest/fastest/balanced) never existed gateway-side and was
-    # replaced by auto_route in 0.5.0 — drop the stale key from old configs
-    # (it disappears from disk on the next save_config).
+    # Settings no longer read; they leave disk on the next save_config.
     cfg.pop("route", None)
-    # The "Token savings" dial (`optimize`) was removed: prompt caching no
-    # longer depends on it and its cut of old tool results raised bills.
-    # Drop it from old configs the same way.
     cfg.pop("optimize", None)
     _switch_to_smart_routing_once(cfg, loaded)
-    # Resolution order: env > credentials file > legacy hand-edited
-    # config.json. MESH_API_KEY kept as fallback for one release.
+    # Resolution order: env > credentials file > meshapi CLI > hand-edited config.json.
     file_key = (cfg.get("api_key") or "").strip()
     cfg["api_key"] = (
         os.getenv("MESHAPI_API_KEY")
@@ -298,9 +284,19 @@ def load_config() -> dict:
         except OSError:
             pass
     cfg["base_url"] = _validate_base_url(
-        os.getenv("MESHAPI_BASE_URL", cfg["base_url"])
+        os.getenv("MESHAPI_BASE_URL") or _milo_gateway() or cfg["base_url"]
     )
     return cfg
+
+
+def _milo_gateway() -> str:
+    """The Mesh address a Milo key was minted on (a dev Milo uses dev Mesh)."""
+    from .. import milo
+    d = milo.active()
+    try:
+        return _validate_base_url(milo.gateway_url(d)) if d and d.get("gateway") else ""
+    except InsecureBaseURL:
+        return ""
 
 
 # Keys that are RESOLVED AT RUNTIME (from the environment, or a credentials

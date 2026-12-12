@@ -41,6 +41,7 @@ from .bridge import Cancelled, Pending
 from .core import compact, finishcheck, loopguard, memory, router, textcalls
 from .core import journal, safety
 from . import helpers as helpers_mod
+from . import milo as milo_mod
 from .core import pricing as _pricing
 from .core import tools as tools_mod
 from .core.client import (MAX_OUTPUT_ROOM, complete_chat, cut_off_at, nearest_level,
@@ -647,7 +648,7 @@ class Session:
                     refusal = reasoning_refusal(msg)
                 if self._level_refused(refusal):
                     continue
-                if meta.get("cut_off"):
+                if meta.get("cut_off") or meta.get("signed_out"):
                     # Not the model failing: another model would hit it too.
                     self.emit(Event.ERROR, fatal=True, message=msg)
                     break
@@ -922,6 +923,7 @@ class Session:
     # ------------------------------------------------------------------
     def _hop(self, extras: list):
         attempt = 0
+        renewed_key = False
         empty_retries = 0
         compacted_for_context = False
         tried_non_streaming = False
@@ -979,6 +981,20 @@ class Session:
             except KeyboardInterrupt:
                 raise
             except httpx.HTTPStatusError as e:
+                # Mesh refusing a Milo key means an admin rotated it: fetch the new one and retry once.
+                if (e.response.status_code == 401 and target is None
+                        and not renewed_key and milo_mod.active()):
+                    renewed_key = True
+                    try:
+                        self.cfg["api_key"] = milo_mod.renew_key(cfg.get("api_key") or "")
+                    except milo_mod.SignedOut:
+                        return "", {"error": "Milo signed this device out. Sign in again to keep working.",
+                                    "signed_out": True}
+                    except (httpx.HTTPError, KeyError, ValueError):
+                        pass
+                    else:
+                        attempt = 0
+                        continue
                 if target is not None and not picked_local:
                     self._local_hop_failed(f"HTTP {e.response.status_code}")
                     attempt = 0

@@ -361,7 +361,10 @@ export default function App() {
       <KeyGate
         error={state.keyError}
         resultAt={state.keyResult?.at}
+        miloLink={state.miloLink}
         onSave={(k) => client?.saveKey(k)}
+        onMilo={() => client?.miloSignIn()}
+        onMiloCancel={() => client?.miloCancel()}
       />
     )
   }
@@ -536,7 +539,11 @@ export default function App() {
           resultAt={state.keyResult?.at}
           hint={state.profile?.key_hint}
           source={state.profile?.key_source}
+          company={state.profile?.milo?.company}
+          miloLink={state.miloLink}
           onSave={(k) => client?.saveKey(k)}
+          onMilo={() => client?.miloSignIn()}
+          onMiloCancel={() => client?.miloCancel()}
           onClear={() => client?.send(Req.CLEAR_KEY, {})}
           onClose={() => setKeyDialog(false)}
         />
