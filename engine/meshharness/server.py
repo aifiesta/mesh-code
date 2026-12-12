@@ -221,14 +221,8 @@ class Engine:
     # -- sessions ---------------------------------------------------------
     def open_session(self, workspace: str, *, mode: str = "default",
                      model: str | None = None, force_new: bool = False) -> Session:
-        """Open a workspace, REUSING the session already on it if there is one.
-
-        This used to mint a new session unconditionally, so promoting a
-        browsed folder — or reopening a project from the sidebar — replaced a
-        live conversation with an empty one. The old session kept running in
-        the background with its transcript unreachable, which reads as "my
-        chat disappeared".
-        """
+        """Open a workspace, REUSING the session already on it if there is one,
+        so reopening a project never strands a live conversation."""
         target = str(Path(workspace).expanduser().resolve())
         if not force_new:
             # A project can hold several chats — plain "open this project"
@@ -239,10 +233,7 @@ class Engine:
             for existing in matches[:1]:
                 if str(existing.workspace) == target:
                     self.add_root(target)
-                    # Apply what the caller asked for on the reuse path too —
-                    # opening a project "in bypass" or with a different model
-                    # used to be silently ignored, landing you in the old
-                    # session's settings with no signal.
+                    # The reuse path still applies the mode and model the caller asked for.
                     if model and model != existing.cfg.get("model"):
                         existing.set_model(model)
                     if mode and mode != existing.mode.value:
@@ -275,12 +266,8 @@ class Engine:
         """Model catalog, fetched and shared by every session (it feeds the
         picker, the router's feasibility filter, and context limits).
 
-        A FAILED fetch used to cache [] for the life of the process, so an
-        app launched offline (or before a key was entered) never got a
-        catalog again — empty picker, no pricing, routing silently off,
-        context stuck at the default. Now a non-empty result is cached
-        permanently; an empty/failed one is retried on the next call after a
-        short cooldown.
+        A non-empty result is cached for good; an empty or failed one is
+        retried after a short cooldown, so an offline start still recovers.
         """
         if force:
             # The gateway's list changes week to week (new models, new
@@ -526,10 +513,8 @@ def create_app(engine: Engine, ui_dir: Path | None = None) -> FastAPI:
 
     @app.get("/health")
     async def health():
-        # Unauthenticated: liveness ONLY. It used to leak session count and
-        # whether a key was configured to any local process; that is recon a
-        # co-resident process should not get for free. Everything else on the
-        # socket is token-gated.
+        # Unauthenticated, so liveness only: session count or key state would be
+        # free recon for any local process. Everything else is token-gated.
         return {"ok": True}
 
     # Workspace files by URL, for the viewer's rendered modes: an <iframe>
@@ -834,10 +819,8 @@ async def handle_request(engine: Engine, msg: dict) -> None:
             return
 
         if s is None:
-            # A session-scoped request for an unknown sid (engine restarted,
-            # session closed while the socket was down) used to vanish with
-            # no signal — the UI's prompt just evaporated and the window sat
-            # there looking hung. Tell the client so it can drop the ghost.
+            # An unknown sid (engine restarted, session closed while the socket was
+            # down) gets an error so the window can drop it instead of hanging.
             if sid:
                 engine.emit(event(Event.ERROR, sid, fatal=False,
                                   message="that session is no longer open",

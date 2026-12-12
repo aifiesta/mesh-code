@@ -290,11 +290,8 @@ export function reduce(state: AppState, action: Action): AppState {
       return {
         ...state,
         miloLink: null,
-        // A FAILED replacement must not log you out. The engine verifies a
-        // new key BEFORE saving, so the old working key is still in force —
-        // downgrading hasKey here threw a signed-in user to the full-screen
-        // gate (which has no cancel) over a single typo. Only ok:true or an
-        // explicit clear moves it.
+        // A failed replacement keeps you signed in: the engine verifies before saving,
+        // so the old key still works. Only ok:true or an explicit clear moves hasKey.
         hasKey: d.ok ? true : (d.cleared ? false : state.hasKey),
         keyError: d.ok ? null : (d.detail ?? 'key rejected'),
         profile: d.profile ?? state.profile,
@@ -318,10 +315,7 @@ export function reduce(state: AppState, action: Action): AppState {
         ...state,
         sessions: { ...state.sessions, [sid]: s },
         order: state.order.includes(sid) ? state.order : [...state.order, sid],
-        // Always focus it. This used to be `state.active ?? sid`, so opening
-        // a second project left the first one active: the new project's chat
-        // was never shown and everything typed went into the old thread,
-        // which is what made every project look like one merged chat.
+        // Always focus the new chat, or typing goes into the previous project's thread.
         active: sid,
       }
     }
