@@ -2,6 +2,15 @@
 
 Short records of choices that are not obvious from the code.
 
+## 2026-12-12 — Sign in with Milo keeps its device token apart from the key
+Milo's sign-in (OAuth code + PKCE on a loopback port) returns a Mesh key and a
+device token. The key goes where a pasted key goes; the token, which only
+renews that key, sits in its own 0600 `milo.json`, so a key leak never carries
+it. When Mesh refuses the key mid-chat (an admin rotated it), the chat asks
+Milo for the new one once and retries; a lock makes several chats hitting the
+same refusal ask only once, since each ask suspends the key the others hold.
+A Milo key also sets the gateway address, so a dev Milo pairs with dev Mesh.
+
 ## 2026-10-01 — source lives in this public repo
 The installers were already served from here and `install.sh` points at
 this repo's releases. Keeping source alongside them means free CI minutes,
